@@ -28,7 +28,8 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['insideCampus', 'updatedAt']))
         || (signedIn() && resource.data.ownerId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vehicleType', 'brand', 'model', 'color', 'imageUrl', 'documentUrls', 'updatedAt']));
-      allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid);
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid
+        && resource.data.status == 'Pending');
     }
 
     match /applications/{applicationId} {
@@ -36,7 +37,8 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.applicantId == request.auth.uid;
       allow update: if isAdmin() || (signedIn() && resource.data.applicantId == request.auth.uid
         && request.resource.data.applicationStatus == 'Cancelled');
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.applicantId == request.auth.uid
+        && resource.data.applicationStatus != 'Approved');
     }
 
     match /permits/{permitId} {

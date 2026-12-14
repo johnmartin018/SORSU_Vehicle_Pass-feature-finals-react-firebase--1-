@@ -92,3 +92,15 @@ export async function getVehicle(vehicleId: string): Promise<Vehicle | null> {
 export async function updateVehicle(vehicleId: string, updates: Partial<Pick<Vehicle, "vehicleType" | "brand" | "model" | "color" | "imageUrl" | "documentUrls">>): Promise<void> {
   await updateDoc(doc(db, "vehicles", vehicleId), { ...updates, updatedAt: serverTimestamp() });
 }
+
+export async function deletePendingVehicle(vehicleId: string, ownerId: string): Promise<void> {
+  const applications = await getDocs(query(
+    collection(db, "applications"),
+    where("applicantId", "==", ownerId),
+    where("vehicleId", "==", vehicleId),
+  ));
+  const batch = writeBatch(db);
+  applications.docs.forEach((item) => batch.delete(item.ref));
+  batch.delete(doc(db, "vehicles", vehicleId));
+  await batch.commit();
+}

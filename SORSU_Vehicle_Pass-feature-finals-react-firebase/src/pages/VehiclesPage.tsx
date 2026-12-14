@@ -4,7 +4,7 @@ import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import type { Vehicle } from "../types";
-import { registerVehicleWithApplication } from "../services/vehicleService";
+import { deletePendingVehicle, registerVehicleWithApplication } from "../services/vehicleService";
 
 export function VehiclesPage() {
   const { profile } = useAuth();
@@ -75,6 +75,17 @@ export function VehiclesPage() {
     }
   };
 
+  const remove = async (vehicle: Vehicle) => {
+    if (!profile || !window.confirm(`Delete ${vehicle.plateNumber} and its application?`)) return;
+    setMessage("");
+    try {
+      await deletePendingVehicle(vehicle.vehicleId, profile.uid);
+      setMessage("Vehicle and application deleted.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to delete the vehicle.");
+    }
+  };
+
   return (
     <>
       <div className="heading"><div><h2>Vehicle registration</h2><p>Register and maintain vehicle records.</p></div>{profile?.role === "applicant" && <button className="btn primary" onClick={() => setShowForm((value) => !value)}>Register vehicle</button>}</div>
@@ -89,7 +100,7 @@ export function VehiclesPage() {
         <div className="form-actions" style={{ gridColumn: "1/-1" }}><button type="button" className="btn quiet" onClick={() => setShowForm(false)} disabled={isSubmitting}>Cancel</button><button className="btn primary" disabled={isSubmitting}>{isSubmitting ? "Submitting..." : "Submit application"}</button></div>
       </form></section>}
       <section className="card" style={{ marginTop: showForm ? 16 : 0 }}>
-        {vehicles.length === 0 ? <div className="empty-state">No registered vehicles.</div> : <div className="table-wrap"><table className="table"><thead><tr><th>Plate</th><th>Owner</th><th>Vehicle</th><th>Color</th><th>Status</th><th>Campus</th></tr></thead><tbody>{vehicles.map((vehicle) => <tr key={vehicle.vehicleId || vehicle.plateNumber}><td>{vehicle.plateNumber}</td><td>{vehicle.ownerName}</td><td>{vehicle.brand} {vehicle.model}</td><td>{vehicle.color}</td><td>{vehicle.status}</td><td>{vehicle.insideCampus ? "Inside" : "Outside"}</td></tr>)}</tbody></table></div>}
+        {vehicles.length === 0 ? <div className="empty-state">No registered vehicles.</div> : <div className="table-wrap"><table className="table"><thead><tr><th>Plate</th><th>Owner</th><th>Vehicle</th><th>Color</th><th>Status</th><th>Campus</th>{profile?.role === "applicant" && <th>Actions</th>}</tr></thead><tbody>{vehicles.map((vehicle) => <tr key={vehicle.vehicleId || vehicle.plateNumber}><td>{vehicle.plateNumber}</td><td>{vehicle.ownerName}</td><td>{vehicle.brand} {vehicle.model}</td><td>{vehicle.color}</td><td>{vehicle.status}</td><td>{vehicle.insideCampus ? "Inside" : "Outside"}</td>{profile?.role === "applicant" && <td>{vehicle.status === "Pending" && <button className="btn danger small" onClick={() => remove(vehicle)}>Delete</button>}</td>}</tr>)}</tbody></table></div>}
       </section>
     </>
   );
