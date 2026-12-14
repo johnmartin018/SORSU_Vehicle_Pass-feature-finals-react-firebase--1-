@@ -20,7 +20,7 @@ export function Layout() {
     : role === "security"
       ? [
           ["/security/dashboard", "Dashboard", LayoutDashboard],
-          ["/security/scanner", "QR Scanner", QrCode],
+          ["/security/scanner", "Verify Plate", Car],
           ["/security/access-logs", "Access Logs", Activity],
         ] as const
       : [
