@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'; }
+    function isSecurity() { return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security'; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'applicant'
+        && request.resource.data.email is string
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && request.resource.data.studentOrEmployeeId is string
+        && request.resource.data.studentOrEmployeeId.size() > 0
+        && request.resource.data.userCategory in ['Student', 'Faculty', 'Staff'];
+      allow update, delete: if isAdmin();
+    }
+
+    match /vehicles/{vehicleId} {
+      allow read: if isAdmin() || isSecurity() || (signedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAdmin()
+        || (isSecurity()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['insideCampus', 'updatedAt']))
+        || (signedIn() && resource.data.ownerId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vehicleType', 'brand', 'model', 'color', 'imageUrl', 'documentUrls', 'updatedAt']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid);
+    }
+
+    match /applications/{applicationId} {
+      allow read: if isSecurity() || isAdmin() || (signedIn() && resource.data.applicantId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.applicantId == request.auth.uid;
+      allow update: if isAdmin() || (signedIn() && resource.data.applicantId == request.auth.uid
+        && request.resource.data.applicationStatus == 'Cancelled');
+      allow delete: if isAdmin();
+    }
+
+    match /permits/{permitId} {
+      allow read: if isAdmin() || isSecurity() || (signedIn() && resource.data.ownerId == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /access_logs/{logId} {
+      allow read: if isSecurity() || isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if (isSecurity() || isAdmin())
+        && request.resource.data.securityPersonnelId == request.auth.uid
+        && request.resource.data.verificationResult == 'VALID PERMIT';
+      allow update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read, update: if signedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() || (signedIn() && request.resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+  }
+}
